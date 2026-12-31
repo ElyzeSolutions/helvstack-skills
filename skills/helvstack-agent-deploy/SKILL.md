@@ -227,7 +227,7 @@ helvstack --json resume --service <service> --plan
 helvstack --json --idempotency-key "resume-<service>" resume --service <service>
 ```
 
-Verify every required service, relevant health endpoint, and expected public URL. Check that no secret values appear in status, events, logs, or the final report.
+Verify every required service, relevant health endpoint, and expected public URL. If the status has `applicationReadiness`, the app itself reports whether it is ready: `not_ready` or `unknown` next to an active runtime is not a fully healthy release, so report it with its reason. Check that no secret values appear in status, events, logs, or the final report.
 
 For local commands that need the same variable names, use `helvstack run` or
 `helvstack shell` with values already present in the caller's process or an
@@ -346,7 +346,7 @@ For a small app with its own data (a feedback form, a photo wall, a sign-up shee
 
 When many people sign up at once, Helvstack can pause new free trials for a short while. The plan or the service create then answers HTTP `429` with code `trial_capacity_paused` and a `Retry-After` in seconds (also `error.retryAfterSeconds`); nothing was queued or changed. Tell the user the message (`error.message`: lots of people are signing up, free trials are paused for a little while, paid plans keep working) and when to try again (about `Retry-After` seconds), then stop. Do not retry in a loop, and do not treat it as a failed deploy. Redeploys of existing apps are never paused.
 
-When the cluster is full, a request is refused with `409 placement_capacity_unavailable`, or a deploy operation fails with `errorCode: build_unschedulable` ("We're at capacity right now. Your app is safe"). The repository, the configuration and the app are fine, so do not edit files or lower resource settings. Try again at most three times, a few minutes apart: a refused request started no operation, so it can reuse its idempotency key, while a failed operation is final, so repeat the request with a new key. If you can't wait, or after the third try, stop and tell the user Helvstack is at capacity and to ask again in a few minutes, with the operation ID. This differs from `429 trial_capacity_paused` above, which is never retried in a loop: tell the user and stop.
+When the cluster is full, a request is refused with `409 placement_capacity_unavailable`, or a deploy operation fails with `errorCode: build_unschedulable` (no room for the build) or `runtime_unschedulable` (built, but no room to run) ("We're at capacity right now. Your app is safe"). The repository, the configuration and the app are fine, so do not edit files or lower resource settings. Try again at most three times, a few minutes apart: a refused request started no operation, so it can reuse its idempotency key, while a failed operation is final, so repeat the request with a new key. If you can't wait, or after the third try, stop and tell the user Helvstack is at capacity and to ask again in a few minutes, with the operation ID. This differs from `429 trial_capacity_paused` above, which is never retried in a loop: tell the user and stop.
 
 A deploy operation that fails with `errorCode: build_quota_exceeded` means the environment reached its own resource limit. If this keeps happening, contact support. The files are not the cause, so do not edit them or lower resource settings; tell the user, and you may repeat once, a few minutes later, with a new idempotency key.
 
